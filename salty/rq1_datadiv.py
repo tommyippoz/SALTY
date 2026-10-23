@@ -2,26 +2,12 @@
 # Are data or algorithm diversity enough to ensure failure diversity
 # i.e., generate base-learners with non-overlapping difficulty functions?
 
-import copy
-import glob
 import os
-import typing
-from pathlib import Path
+
 import numpy
 import pandas
-import sklearn.metrics
-from confens.classifiers.ConfidenceBoosting import ConfidenceBoosting
-from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
-from sklearn.ensemble import RandomForestClassifier, StackingClassifier, AdaBoostClassifier
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
-from sklearn.naive_bayes import GaussianNB
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.neural_network import MLPClassifier
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import LabelEncoder, StandardScaler
-from sklearn.tree import ExtraTreeClassifier, DecisionTreeClassifier
-
-import matplotlib.pyplot as plt
+from sklearn.preprocessing import LabelEncoder
 
 # Static vars
 DATA_PATH = ["../../salty_data/clf_scores/partition1_results",

@@ -9,6 +9,7 @@ import pandas
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
+
 def get_clf_mappings():
     """
     Gets Three dicts with groups of classifiers

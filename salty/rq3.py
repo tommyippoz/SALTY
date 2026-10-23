@@ -1,148 +1,173 @@
-# Script to generate data processed within RQ1 in the paper
-import copy
+# Answers RQ3.
+# Are there any options to make classifiers trustworthy?
+
 import os
-import typing
-from pathlib import Path
+
 import numpy
 import pandas
 import sklearn.metrics
-from confens.classifiers.ConfidenceBoosting import ConfidenceBoosting
-from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
-from sklearn.ensemble import RandomForestClassifier, StackingClassifier, AdaBoostClassifier
-from sklearn.naive_bayes import GaussianNB
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.neural_network import MLPClassifier
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import LabelEncoder, StandardScaler
-from sklearn.tree import ExtraTreeClassifier, DecisionTreeClassifier
+from sklearn.tree import DecisionTreeRegressor
+from xgboost import XGBRegressor
 
-import matplotlib.pyplot as plt
+from salty.rejector.PredictionRejector import PredictionRejector
 
 # Static vars
-DATA_PATH = "../../salty_data/datasets/custom_data"
-OUT_FOLDER = "../../salty_data/RQ1"
-ArrayDict = typing.Dict[str, numpy.ndarray]
+DATA_PATH = "../../salty_data/clf_scores/selected_scores"
+OUT_FOLDER = "../../salty_data/RQ3"
+CLF_NAMES = ["knn", "LogReg", "svm", "xrfm", "RandomForest", "xgboost", "resnet",
+             "tangos", "excelformer", "dcn2", "modernNCA", "tabicl_v2", "tabpfn_v3"]
+
 
 # ----------------------- UTILITY FUNCTIONS -------------------------------
-def load(dir_, item) -> ArrayDict:
+
+def build_rejectors(rej_dict) -> dict:
     """
-    Loads NPY to an ArrayDict
-    :param item:
+    Creates and trains the rejector object
+    :param rej_dict:
     :return:
     """
-    result = {
-        x: typing.cast(numpy.ndarray, numpy.load(dir_ / f'{item}_{x}.npy', allow_pickle=True))
-        for x in ['train', 'val', 'test']
-    }
-    for x in result:
-        result[x] = numpy.nan_to_num(result[x], nan=0.0, posinf=0.0, neginf=0.0)
-    return result
+    for tag in rej_dict.keys():
+        if isinstance(rej_dict[tag], dict):
+            rej = PredictionRejector(rej_dict[tag]["perc"], rej_dict[tag]["alr"], rej_dict[tag]["asc"])
+            rej.fit(rej_dict[tag]["pred"], rej_dict[tag]["true"], rej_dict[tag]["conf_scores"])
+            rej_dict[tag]["rejector_obj"] = rej
+    return rej_dict
 
-def dataname_to_numpy(dataset_name:str, encode:bool=False):
+def compute_omission_metrics(y_true: numpy.ndarray, y_fcc: numpy.ndarray) -> dict:
     """
-    Load the dataset from the numpy files.
-    :param dataset_name: str
-    :return: ArrayDict
+    Assumes that y_fcc may have omissions, labeled as 'reject_tag'
+    :param y_true: the ground truth labels
+    :param y_fcc: the prediction of the FCC
+    :param reject_tag: the tag used to label rejections, default is None
+    :return: a dictionary of metrics
     """
-    dir_ = Path(os.path.join(DATA_PATH, dataset_name))
-    features = load(dir_, 'N') if dir_.joinpath('N_train.npy').exists() else None
-    labels = load(dir_, 'y')
-    if encode:
-        encoder = LabelEncoder()
-        labels["train"] = encoder.fit_transform(labels["train"])
-        labels["val"] = encoder.transform(labels["val"])
-        labels["test"] = encoder.transform(labels["test"])
-    else:
-        encoder = None
-    return features, labels, encoder
-
-def get_ensembles():
-    estimators = [
-        ('dt', DecisionTreeClassifier()),
-        ('gnb', make_pipeline(StandardScaler(), GaussianNB())),
-        ('lda', LinearDiscriminantAnalysis()),
-        ('knn', KNeighborsClassifier(n_neighbors=5)),
-        ('mlp', MLPClassifier(alpha=1, max_iter=1000, random_state=42))
-    ]
-    return [AdaBoostClassifier(n_estimators=100),
-            RandomForestClassifier(n_estimators=100),
-            ConfidenceBoosting(clf=ExtraTreeClassifier(), n_base=20),
-            StackingClassifier(estimators=estimators, final_estimator=ExtraTreeClassifier())
-    ]
-
-def get_estimators(clf):
-    if hasattr(clf, "estimators_"):
-        return clf.estimators_
-    pass
-
-def make_plot(name, tag, data, res, out_path):
-    n, bins, patches = plt.hist(data, bins=numpy.arange(0, 1 + res, res), density=True)
-    plt.close()
-    bins_mean = [0.5 * (bins[i] + bins[i + 1]) for i in range(len(n))]
-    plt.scatter(bins_mean, n, s=1)
-    plt.plot(bins_mean, n)
-    plt.title(str(tag) + "\nDifficulty " + str(len(data)) + " items, average difficulty: " + str(
-        round(numpy.average(data), 4)))
-    plt.xlabel("difficulty")
-    plt.ylabel("probability distribution")
-    plt.savefig(os.path.join(out_path, name), bbox_inches='tight')
-    plt.close()
+    met_dict = {}
+    met_dict['phi'] = numpy.count_nonzero(y_fcc == None) / len(y_true)
+    met_dict['aw'] = sum(y_true == y_fcc) / len(y_true)
+    met_dict['ew'] = sum((y_true != y_fcc) & (y_fcc != None)) / len(y_true)
+    return met_dict
 
 # ----------------------- END UTILITY FUNCTIONS -------------------------------
 
 # Main script
 if __name__ == '__main__':
 
-    with open(os.path.join(OUT_FOLDER, "ens_vs_ind_scores.csv"), "w") as f:
-        f.write("dataset,clf,ens,ind,diff\n")
+    with open(os.path.join(OUT_FOLDER, "rq3_scores.csv"), "w") as f:
+        f.write("dataset,clf,technique_str,acc,rej,misc\n")
 
     # Iterating over datasets
-    for d_name in os.listdir(DATA_PATH):
-        print("------------- Processing %s ----------------" % d_name)
-        try:
-            features, label, encoder = dataname_to_numpy(d_name, encode=True)
-            res_path = os.path.join(OUT_FOLDER, d_name)
-            if not os.path.exists(res_path):
-                os.mkdir(res_path)
-                for e_clf in get_ensembles():
-                    clf_name = e_clf.__class__.__name__
-                    clf = copy.deepcopy(e_clf)
-                    try:
-                        clf.fit(features["train"], label["train"])
-                        y_pred = clf.predict(features["test"])
-                        b_acc = sklearn.metrics.accuracy_score(label["test"], y_pred)
-                        pred_df = pandas.DataFrame(data=label["test"], columns=["true_label"])
-                        pred_df["ens_pred"] = y_pred
-                        best_bacc_est = 0
-                        est_list = get_estimators(clf)
-                        clf_errors = []
-                        for est in est_list:
-                            y_pred = est.predict(features["test"])
-                            clf_errors.append(1*(y_pred != label["test"]))
-                            pred_df["est_" + str(len(pred_df.columns) - 2)] = y_pred
-                            e_b_acc = sklearn.metrics.accuracy_score(label["test"], y_pred)
-                            if e_b_acc > best_bacc_est:
-                                best_bacc_est = e_b_acc
+    for filename in os.listdir(DATA_PATH):
 
-                        print("%s,%s,%.4f,%.4f" %
-                              (d_name, clf_name, b_acc, best_bacc_est))
+        if "_val_" in filename:
+            dataset_name = filename.replace("_val_scores.csv", "")
+            val_df = pandas.read_csv(os.path.join(DATA_PATH, filename))
+            test_df = pandas.read_csv(os.path.join(DATA_PATH, filename.replace("_val", "_test")))
 
+            print("------------- Processing %s ----------------" % dataset_name)
 
-                        # Print difficulty plot
-                        plot_res = 0.1 if len(est_list) >= 20 else 0.2
-                        clf_errors = numpy.array(clf_errors).transpose()
-                        clf_errors = numpy.average(clf_errors, axis=1)
-                        #make_plot(clf_name + "_difficulty.png", "", clf_errors, plot_res, res_path)
+            true_val_labels = val_df["true_label"].to_numpy()
+            true_test_labels = test_df["true_label"].to_numpy()
+            difficulty = val_df["difficulty"].to_numpy()
+            val_data = val_df[[x for x in val_df.columns if "feat_" in x]].to_numpy()
+            test_data = test_df[[x for x in test_df.columns if "feat_" in x]].to_numpy()
 
-                        # Print CSV data
-                        pred_df["difficulty"] = clf_errors
-                        #pred_df.to_csv(os.path.join(res_path, clf_name + "_fullscores.csv"), index=False)
+            # Creating Difficulty predictor(s)
+            diff_preds = {}
+            for (p_tag, p_clf) in [('dt', DecisionTreeRegressor()), ('xgb', XGBRegressor())]:
+                p_clf.fit(val_data, difficulty)
+                diff_preds[p_tag] = p_clf.predict(test_data)
 
-                        with open(os.path.join(OUT_FOLDER, "ens_vs_ind_customscores.csv"), "a") as f:
-                            f.write(d_name + "," + clf_name + "," + str(b_acc) + "," + str(e_b_acc) +
-                                    "," + str(numpy.average(clf_errors)) + "\n")
+            for clf in CLF_NAMES:
 
-                    except:
-                        print("Error")
-        except:
-            print("Regression Dataset")
+                print("------------- Classifier %s ----------------" % clf)
+
+                # Reading clf data (VAL)
+                clf_pred = val_df[clf + "_pred"].to_numpy()
+                clf_cent = val_df[clf + "_cent"].to_numpy()
+                clf_cmax = val_df[clf + "_cmax"].to_numpy()
+
+                # Reading TEST data
+                test_cent = test_df[clf + "_cent"].to_numpy()
+                test_cmax = test_df[clf + "_cmax"].to_numpy()
+                test_pred = test_df[clf + "_pred"].to_numpy()
+
+                # Building dict
+                rej_dict = {
+                    "dummy": {"perc": None, "alr": None, "asc": False, "pred": [],
+                              "true": [], "conf_scores": [], "test_data": test_cmax},
+                    "diff_alr-2_dt": {"perc": None, "alr": 0.01, "asc": False, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": difficulty, "test_data": diff_preds["dt"]},
+                    "diff_alr-2_xgb": {"perc": None, "alr": 0.01, "asc": False, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": difficulty, "test_data": diff_preds["xgb"]},
+                    "entropy_alr-2": {"perc": None, "alr": 0.01, "asc": False, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
+                    "max_alr-2": {"perc": None, "alr": 0.01, "asc": True, "pred": clf_pred,
+                                "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
+                    "diff_alr5*-3_dt": {"perc": None, "alr": 0.005, "asc": False, "pred": clf_pred,
+                                      "true": true_val_labels, "conf_scores": difficulty,
+                                      "test_data": diff_preds["dt"]},
+                    "diff_alr5*-3_xgb": {"perc": None, "alr": 0.005, "asc": False, "pred": clf_pred,
+                                       "true": true_val_labels, "conf_scores": difficulty,
+                                       "test_data": diff_preds["xgb"]},
+                    "entropy_alr5*-3": {"perc": None, "alr": 0.005, "asc": False, "pred": clf_pred,
+                                      "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
+                    "max_alr5*-3": {"perc": None, "alr": 0.005, "asc": True, "pred": clf_pred,
+                                  "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
+                    "diff_alr-3_dt": {"perc": None, "alr": 0.001, "asc": False, "pred": clf_pred,
+                                      "true": true_val_labels, "conf_scores": difficulty,
+                                      "test_data": diff_preds["dt"]},
+                    "diff_alr-3_xgb": {"perc": None, "alr": 0.001, "asc": False, "pred": clf_pred,
+                                       "true": true_val_labels, "conf_scores": difficulty,
+                                       "test_data": diff_preds["xgb"]},
+                    "entropy_alr-3": {"perc": None, "alr": 0.001, "asc": False, "pred": clf_pred,
+                                      "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
+                    "max_alr-3": {"perc": None, "alr": 0.001, "asc": True, "pred": clf_pred,
+                                  "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
+                    "diff_perc_01_dt": {"perc": 0.1, "alr": None, "asc": False, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": difficulty, "test_data": diff_preds["dt"]},
+                    "diff_perc_01_xgb": {"perc": 0.1, "alr": None, "asc": False, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": difficulty, "test_data": diff_preds["xgb"]},
+                    "entropy_perc_01": {"perc": 0.1, "alr": None, "asc": False, "pred": clf_pred,
+                                     "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
+                    "max_perc_01": {"perc": 0.1, "alr": None, "asc": True, "pred": clf_pred,
+                                 "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
+                    "diff_perc_005_dt": {"perc": 0.05, "alr": None, "asc": False, "pred": clf_pred,
+                                        "true": true_val_labels, "conf_scores": difficulty,
+                                        "test_data": diff_preds["dt"]},
+                    "diff_perc_005_xgb": {"perc": 0.05, "alr": None, "asc": False, "pred": clf_pred,
+                                         "true": true_val_labels, "conf_scores": difficulty,
+                                         "test_data": diff_preds["xgb"]},
+                    "entropy_perc_005": {"perc": 0.05, "alr": None, "asc": False, "pred": clf_pred,
+                                        "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
+                    "max_perc_005": {"perc": 0.05, "alr": None, "asc": True, "pred": clf_pred,
+                                    "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
+                    "dt_alr-2_+_max_perc_01": ["diff_alr-2_dt", "max_perc_01"],
+                    "xgb_perc_01_+_max_alr-2": ["diff_perc_01_xgb", "max_alr-2"]
+                }
+                rej_dict = build_rejectors(rej_dict)
+
+                for tag in rej_dict.keys():
+
+                    rej_info = rej_dict[tag]
+                    if isinstance(rej_info, dict):
+                        rejector = rej_info["rejector_obj"]
+                        test_rej = rejector.reject(rej_info["test_data"])
+                        preds_with_rej = numpy.where(test_rej == 1, None, test_pred)
+                    elif isinstance(rej_info, list):
+                        preds_with_rej = numpy.zeros(len(test_pred))
+                        for rej_tag in rej_info:
+                            rejector = rej_dict[rej_tag]["rejector_obj"]
+                            test_rej = rejector.reject(rej_dict[rej_tag]["test_data"])
+                            preds_with_rej += test_rej
+                        preds_with_rej = numpy.where(preds_with_rej > 0, None, test_pred)
+                    else:
+                        print("Unable to decode '%s', defaulting to no rejection" % tag)
+                        preds_with_rej = test_pred
+                    metrics = compute_omission_metrics(true_test_labels, preds_with_rej)
+
+                    print("\t[%s] has acc: %.4f, misc: %.4f, omissions: %.4f"
+                          % (tag, metrics['aw'], metrics['ew'], metrics['phi']))
+
+                    with open(os.path.join(OUT_FOLDER, "rq3_scores.csv"), "a") as f:
+                        f.write(dataset_name + "," + clf + "," + tag + "," + str(metrics['aw'])
+                                + "," + str(metrics['ew']) + "," + str(metrics['phi']) + "\n")

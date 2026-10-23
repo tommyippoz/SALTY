@@ -1,8 +1,13 @@
-# Script to generate data processed within RQ1 in the paper
+# Answers RQ2.
+#  RQ2. Is ensemble learning crafting base-learners that show a low occurrence of common-mode failures
+#  i.e., promote failure diversity?
+
 import copy
 import os
 import typing
 from pathlib import Path
+
+import matplotlib.pyplot as plt
 import numpy
 import pandas
 import sklearn.metrics
@@ -15,8 +20,6 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.tree import ExtraTreeClassifier, DecisionTreeClassifier
-
-import matplotlib.pyplot as plt
 
 # Static vars
 DATA_PATH = "../../salty_data/datasets/custom_data"

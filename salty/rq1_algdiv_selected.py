@@ -9,6 +9,7 @@ import pandas
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
+
 def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
     if len(v1) == 0 or len(v2) == 0:
         return {"L2": 0, "Cosine": 0, "%different": 0, "mae": 0, "max_e": 0, "r2": 0,
