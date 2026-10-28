@@ -3,12 +3,14 @@
 # i.e., generate base-learners with non-overlapping difficulty functions?
 
 import glob
+import os
 
 import numpy
 import pandas
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
+OUT_FOLDER = "../../salty_data/RQ1"
 
 def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
     if len(v1) == 0 or len(v2) == 0:
@@ -34,7 +36,7 @@ def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
 
 if __name__ == '__main__':
 
-    files = glob.glob("../../salty_data/clf_scores/fulldataset/all/*_predictions.csv")
+    files = glob.glob("../../salty_data/clf_scores/selected_scores/*_test_scores.csv")
 
     clf_names = ["knn", "LogReg", "svm", "xrfm", "RandomForest", "xgboost", "resnet",
                  "tangos", "excelformer", "dcn2", "modernNCA", "tabicl_v2", "tabpfn_v3"]
@@ -71,5 +73,5 @@ if __name__ == '__main__':
     # Averaging totals
     for m_name in overalls.keys():
         overalls[m_name] = overalls[m_name] / len(files)
-        numpy.savetxt(m_name + "_selected.csv", overalls[m_name],
+        numpy.savetxt(os.path.join(OUT_FOLDER, m_name + "_rq3.csv"), overalls[m_name],
                       header=','.join(str(item) for item in clf_names), delimiter=",")

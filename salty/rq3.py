@@ -6,6 +6,7 @@ import os
 import numpy
 import pandas
 import sklearn.metrics
+from confens.utils.classifier_utils import expected_calibration_error
 from sklearn.tree import DecisionTreeRegressor
 from xgboost import XGBRegressor
 
@@ -33,7 +34,7 @@ def build_rejectors(rej_dict) -> dict:
             rej_dict[tag]["rejector_obj"] = rej
     return rej_dict
 
-def compute_omission_metrics(y_true: numpy.ndarray, y_fcc: numpy.ndarray) -> dict:
+def compute_omission_metrics(y_true: numpy.ndarray, y_fcc: numpy.ndarray, y_clean: numpy.ndarray) -> dict:
     """
     Assumes that y_fcc may have omissions, labeled as 'reject_tag'
     :param y_true: the ground truth labels
@@ -45,6 +46,7 @@ def compute_omission_metrics(y_true: numpy.ndarray, y_fcc: numpy.ndarray) -> dic
     met_dict['phi'] = numpy.count_nonzero(y_fcc == None) / len(y_true)
     met_dict['aw'] = sum(y_true == y_fcc) / len(y_true)
     met_dict['ew'] = sum((y_true != y_fcc) & (y_fcc != None)) / len(y_true)
+    met_dict['useful_phi'] = sum((y_true != y_clean) & (y_fcc == None)) / len(y_true)
     return met_dict
 
 # ----------------------- END UTILITY FUNCTIONS -------------------------------
@@ -53,7 +55,7 @@ def compute_omission_metrics(y_true: numpy.ndarray, y_fcc: numpy.ndarray) -> dic
 if __name__ == '__main__':
 
     with open(os.path.join(OUT_FOLDER, "rq3_scores.csv"), "w") as f:
-        f.write("dataset,clf,technique_str,acc,rej,misc\n")
+        f.write("dataset,clf,technique_str,acc,misc,rej,useful_rej\n")
 
     # Iterating over datasets
     for filename in os.listdir(DATA_PATH):
@@ -90,6 +92,8 @@ if __name__ == '__main__':
                 test_cent = test_df[clf + "_cent"].to_numpy()
                 test_cmax = test_df[clf + "_cmax"].to_numpy()
                 test_pred = test_df[clf + "_pred"].to_numpy()
+#                test_probas = numpy.asarray([[float(x) for x in p_str.split(";")]
+#                                             for p_str in test_df[clf + "_probas"].to_numpy()])
 
                 # Building dict
                 rej_dict = {
@@ -141,8 +145,8 @@ if __name__ == '__main__':
                                         "true": true_val_labels, "conf_scores": clf_cent, "test_data": test_cent},
                     "max_perc_005": {"perc": 0.05, "alr": None, "asc": True, "pred": clf_pred,
                                     "true": true_val_labels, "conf_scores": clf_cmax, "test_data": test_cmax},
-                    "dt_alr-2_+_max_perc_01": ["diff_alr-2_dt", "max_perc_01"],
-                    "xgb_perc_01_+_max_alr-2": ["diff_perc_01_xgb", "max_alr-2"]
+                    "comb-2": ["diff_alr-2_xgb", "entropy_alr-2"],
+                    "comb-3": ["diff_alr-3_xgb", "entropy_alr-3"]
                 }
                 rej_dict = build_rejectors(rej_dict)
 
@@ -163,11 +167,13 @@ if __name__ == '__main__':
                     else:
                         print("Unable to decode '%s', defaulting to no rejection" % tag)
                         preds_with_rej = test_pred
-                    metrics = compute_omission_metrics(true_test_labels, preds_with_rej)
+                    metrics = compute_omission_metrics(true_test_labels, preds_with_rej, test_pred)
+                    #metrics['ece'] = expected_calibration_error(true_test_labels, test_probas)
 
                     print("\t[%s] has acc: %.4f, misc: %.4f, omissions: %.4f"
                           % (tag, metrics['aw'], metrics['ew'], metrics['phi']))
 
-                    with open(os.path.join(OUT_FOLDER, "rq3_scores.csv"), "a") as f:
+                    with open(os.path.join(OUT_FOLDER, "rq3_scores_2.csv"), "a") as f:
                         f.write(dataset_name + "," + clf + "," + tag + "," + str(metrics['aw'])
-                                + "," + str(metrics['ew']) + "," + str(metrics['phi']) + "\n")
+                                + "," + str(metrics['ew']) + "," + str(metrics['phi'])
+                                + "," + str(metrics['useful_phi']) + "\n")

@@ -10,9 +10,9 @@ from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
 # Static vars
-DATA_PATH = ["../../salty_data/clf_scores/partition1_results",
-             "../../salty_data/clf_scores/partition2_results"]
-OUT_FOLDER = "../../salty_data/RQ2"
+DATA_PATH = ["../../salty_data/clf_scores/selected_datadiv/partition1_results",
+             "../../salty_data/clf_scores/selected_datadiv/partition2_results"]
+OUT_FOLDER = "../../salty_data/RQ1"
 
 # ----------------------- UTILITY FUNCTIONS -------------------------------
 def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
@@ -104,4 +104,4 @@ if __name__ == '__main__':
         df_met[m_name + "_avg"] = value_mat
         df_met[m_name + "_std"] = std_mat
 
-    df_met.to_csv(os.path.join(OUT_FOLDER, m_name + "_datadiv.csv"), index=False)
+    df_met.to_csv(os.path.join(OUT_FOLDER, m_name + "_datadiv_selected.csv"), index=False)

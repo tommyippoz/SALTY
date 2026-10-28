@@ -23,7 +23,7 @@ from sklearn.tree import ExtraTreeClassifier, DecisionTreeClassifier
 
 # Static vars
 DATA_PATH = "../../salty_data/datasets/custom_data"
-OUT_FOLDER = "../../salty_data/RQ1"
+OUT_FOLDER = "../../salty_data/RQ2"
 ArrayDict = typing.Dict[str, numpy.ndarray]
 
 # ----------------------- UTILITY FUNCTIONS -------------------------------
@@ -67,10 +67,11 @@ def get_ensembles():
         ('knn', KNeighborsClassifier(n_neighbors=5)),
         ('mlp', MLPClassifier(alpha=1, max_iter=1000, random_state=42))
     ]
-    return [AdaBoostClassifier(n_estimators=100),
-            RandomForestClassifier(n_estimators=100),
-            ConfidenceBoosting(clf=ExtraTreeClassifier(), n_base=20),
-            StackingClassifier(estimators=estimators, final_estimator=ExtraTreeClassifier())
+    return [('ada', AdaBoostClassifier(n_estimators=100)),
+            ('rf', RandomForestClassifier(n_estimators=100)),
+            ('rf_mf', RandomForestClassifier(n_estimators=100, max_samples=0.5)),
+            ('cboost', ConfidenceBoosting(clf=ExtraTreeClassifier(), n_base=20)),
+            ('stack', StackingClassifier(estimators=estimators, final_estimator=ExtraTreeClassifier()))
     ]
 
 def get_estimators(clf):
@@ -107,8 +108,7 @@ if __name__ == '__main__':
             res_path = os.path.join(OUT_FOLDER, d_name)
             if not os.path.exists(res_path):
                 os.mkdir(res_path)
-                for e_clf in get_ensembles():
-                    clf_name = e_clf.__class__.__name__
+                for (clf_name, e_clf) in get_ensembles():
                     clf = copy.deepcopy(e_clf)
                     try:
                         clf.fit(features["train"], label["train"])
@@ -135,7 +135,7 @@ if __name__ == '__main__':
                         plot_res = 0.1 if len(est_list) >= 20 else 0.2
                         clf_errors = numpy.array(clf_errors).transpose()
                         clf_errors = numpy.average(clf_errors, axis=1)
-                        #make_plot(clf_name + "_difficulty.png", "", clf_errors, plot_res, res_path)
+                        make_plot(clf_name + "_difficulty.png", "", clf_errors, plot_res, res_path)
 
                         # Print CSV data
                         pred_df["difficulty"] = clf_errors
