@@ -23,7 +23,7 @@ from sklearn.tree import ExtraTreeClassifier, DecisionTreeClassifier
 
 # Static vars
 DATA_PATH = "../../salty_data/datasets/custom_data"
-OUT_FOLDER = "../../salty_data/RQ2"
+OUT_FOLDER = "../../salty_data/RQ1"
 ArrayDict = typing.Dict[str, numpy.ndarray]
 
 # ----------------------- UTILITY FUNCTIONS -------------------------------

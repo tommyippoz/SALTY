@@ -10,7 +10,7 @@ import pandas
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
-OUT_FOLDER = "../../salty_data/RQ1"
+OUT_FOLDER = "../../salty_data/RQ2"
 
 def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
     if len(v1) == 0 or len(v2) == 0:

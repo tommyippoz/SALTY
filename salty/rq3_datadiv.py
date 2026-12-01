@@ -12,7 +12,7 @@ from sklearn.preprocessing import LabelEncoder
 # Static vars
 DATA_PATH = ["../../salty_data/clf_scores/selected_datadiv/partition1_results",
              "../../salty_data/clf_scores/selected_datadiv/partition2_results"]
-OUT_FOLDER = "../../salty_data/RQ1"
+OUT_FOLDER = "../../salty_data/RQ3"
 
 # ----------------------- UTILITY FUNCTIONS -------------------------------
 def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:

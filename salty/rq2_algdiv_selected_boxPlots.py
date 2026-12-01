@@ -11,7 +11,7 @@ from matplotlib import pyplot as plt
 from sklearn.metrics import mean_absolute_error, max_error, r2_score
 from sklearn.preprocessing import LabelEncoder
 
-OUT_FOLDER = "../../salty_data/RQ1/boxplots_cf_improvement"
+OUT_FOLDER = "../../salty_data/RQ2/boxplots_cf_improvement"
 
 COMBINATIONS = [["knn", "svm"], ["knn", "tabpfn_v3"], ["LogReg", "svm"], ["xrfm", "tangos"],
                 ["xgboost", "modernNCA"], ["xgboost", "tabpfn_v3"], ["excelformer", "dcn2"],
