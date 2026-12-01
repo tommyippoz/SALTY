@@ -28,6 +28,8 @@ def get_similarities(v1, v2, v1_c, v2_c, label) -> dict:
         err2 = numpy.average(1-v2_score)
         v1v2_conf = v1_c*v2_c
         cfs = numpy.average((1-v1_score)*(1-v2_score))
+        if (min(err1, err2) - cfs) / min(err1, err2) > 0.999:
+            print("HOHOHOOOO")
         return {"L2": numpy.linalg.norm(v1 - v2),
                 "Cosine": numpy.dot(v1, v2) / (numpy.linalg.norm(v1) * numpy.linalg.norm(v2)),
                 "%different": (v1 != v2).sum()/float(v1.size),
